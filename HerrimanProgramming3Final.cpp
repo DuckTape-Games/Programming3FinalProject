@@ -11,13 +11,15 @@
 #include <array> //Used for items with a set size like teams. Also used because traditional arrays cannot be returned by functions
 using namespace std; //Removes the need to constantly write std::
 
-//Classes
+//Class Forward Declarations
 class Bowler;
 class Team;
 
 //Global Constants
-const int TEAM_SIZE = 4;
-const int MAX_SCORE = 300;
+const int TEAM_SIZE = 4; //Standard 4 bowler teams
+const int GAME_MAX_SCORE = 300; //The highest game you can bowl
+const int MAX_SCORES = 21; //Based on the USBC minimum of your last 21 games 
+
 
 //Global Variables
 int bowlerCount = 0; //Counts the number of bowlers to give each bowler their own unique ID
@@ -29,15 +31,20 @@ vector<Team> teamList; //List of all teams
 
 //Prototypes
 void createBowler();
+void editBowler();
+void viewBowlers();
+
 void createTeam();
+void editTeam();
+void viewTeams();
+
+
 
 // Bowler Class
 class Bowler {
 
     private:
         //Private Variables
-        const int MAX_SCORES = 21; //Based on the USBC minimum of your last 21 games 
-
         int bowlerId; //The bowler's unique ID based on the number of bowlers in the league
         string name; //Bowler's name
         deque<int> scores; //First in first out with the index functionality of a list. Used to calculate average
@@ -84,6 +91,33 @@ class Bowler {
                 scores.pop_front();
             }
             updateAverage();
+        }
+
+        //Lets the user modify a specific score
+        void editScore(int score, int scoreIndex) {
+            scores[scoreIndex] = score;
+            updateAverage();
+        }
+
+        //Custom toString method
+        string toString() {
+            string returnString = "ID: " + to_string(bowlerId);
+            returnString += "\nName: " + name;
+            returnString += "\nLast " + to_string(scores.size()) + " Games: ";
+            for (int i = 0; i < scores.size(); i++) { returnString += to_string(scores[i]) + ", "; } //Gets all the scores the bowler has in scores
+            returnString += "\nAverage: " + to_string(average) + "\n";
+
+            return returnString;
+        }
+
+        //Lists all the scores with a numeric index
+        string listScores() {
+            if (scores.size() == 0) { return "This bowler has no recorded scores\n"; }
+            string allScores = "";
+            for (int i = 0; i < scores.size(); i++) {
+                allScores += to_string(i + 1) + ": " + to_string(scores[i]) + "\n";
+            }
+            return allScores;
         }
 };
 
@@ -140,45 +174,89 @@ class Team {
             return validReplacement; //Returns true or false depending on if the function replaced the team member properly
         }
 
+        //Custom toString method
+        string toString() {
+            string returnString = "Team Name: " + teamName;
+            returnString += "\nTeam ID: " + to_string(teamId);
+            returnString += "\nTeam Members:\n";
+            for (int i = 0; i < teamMembers.size(); i++) {
+                for (int b = 0; b < bowlerList.size(); b++) {
+                    if (teamMembers[i] == bowlerList[b].getBowlerId()) { returnString += bowlerList[b].toString(); break; }
+                }
+            }
+            return returnString;
+        }
+
 };
 
 
-
+//Main Method. Contains the primary menu management
 int main()
 {
-    string state = "start";
-    string choice;
+    string choice; //User menu navigation choices
     cout << "Welcome to the Herriman Bowling Management System \n";
     while (true) 
     {
-        if (state == "start") 
-        {
-            
-            cout << "\nWhat would you like to do?\n";
-            cout << "1) Add New Bowler\n";
-            cout << "2) Create New Team\n";
+        //Main menu
+        cout << "\nWhat would you like to manage?\n";
+        cout << "1) Bowler\n";
+        cout << "2) Team\n";
 
-            //Gets user input and validates it
-            while (true) {
-                cin >> choice;
-                if (choice == "1") { createBowler(); break; }
-                if (choice == "2") { createTeam(); break; }
+        //Gets user input and validates it
+        while (true) 
+        {
+            cin >> choice;
+            //Bowler management
+            if (choice == "1") 
+            { 
+                cout << "\nWhat would you like to do to the bowlers?\n";
+                cout << "1) Add Bowler\n";
+                cout << "2) Remove Bowler\n";
+                cout << "3) Edit Bowler\n";
+                cout << "4) View Bowlers\n";
+
+                while (true) 
+                {
+                    cin >> choice;
+                    if (choice == "1") { createBowler(); break; }
+                    if (choice == "3") { editBowler(); break; }
+                    if (choice == "4") { viewBowlers(); break; }
+                }
+                break; 
             }
 
+            //Team management
+            if (choice == "2") 
+            { 
+                cout << "\nWhat would you like to do to the teams?\n";
+                cout << "1) Add Team\n";
+                cout << "2) Remove Team\n";
+                cout << "3) Edit Teams\n";
+                cout << "4) View Teams\n";
+
+                while (true)
+                {
+                    cin >> choice;
+                    if (choice == "1") { createTeam(); break; }
+                    if (choice == "4") { viewTeams(); break; }
+                }
+                break; 
+            }
         }
     }
 }
 
-
+//Adds new bowlers to the league
 void createBowler() {
     string bowlerName;
     cout << "What is the bowler's name?\n";
     cin >> bowlerName;
-    bowlerList.push_back(Bowler(bowlerName));
+    bowlerList.push_back(Bowler(bowlerName)); //Adds the new bowler to the end of bowlerList
 }
 
+//Adds new teams to the league
 void createTeam() {
-    if (bowlerList.size() < TEAM_SIZE) { cout << "Not Enough Bowlers Registered\n"; return; }
+    if (bowlerList.size() < TEAM_SIZE) { cout << "Not Enough Bowlers Registered\n"; return; } //Verifies there are enough bowlers for a full team
 
     cout << "What is the team name?\n";
     string name;
@@ -186,6 +264,7 @@ void createTeam() {
 
     cout << "Enter The IDs for the " << TEAM_SIZE << " bowlers on the team\n";
 
+    //Variables required for checking validity of the new bowler's ID
     array<int,TEAM_SIZE> team;
     int newBowler;
     string newBowlerInput;
@@ -194,7 +273,7 @@ void createTeam() {
     bool acceptedBowler;
 
     for (int i = 0; i < TEAM_SIZE; i++) {
-        validInput = false;
+        validInput = false; //Makes sure the following while loop will continue so long as there is not an accepted value
         while (!validInput) {
             cin >> newBowlerInput;
 
@@ -212,16 +291,22 @@ void createTeam() {
 
             //Makes sure the input is an existing bowler
             if (validInput) {
-                validInput = false;
+                validInput = false; //Resets validInput to false so that it can be set to true for a valid id
+
+                //Loops through the entire bowler list
                 for (int b = 0; b < bowlerList.size(); b++) {                  
                     if (bowlerList[b].getBowlerId() == newBowler) {
                         validInput = true;
+                        
+                        //Checks if the user is sure they want this specific bowler
                         cout << "You want to add " << bowlerList[b].getName() << " to team " << name << "? (y/n)\n";
                         while (true) {
                             cin >> bowlerVerification;
                             if (bowlerVerification == "y" || bowlerVerification == "Y" || bowlerVerification == "n" || bowlerVerification == "N") { break; }
                             cout << "Please input y or n\n";
                         }
+
+                        //Allows the program to continue to the next bowler if the user accepts
                         if (bowlerVerification == "y" || bowlerVerification == "Y") {
                             acceptedBowler = true;
                             team[i] = newBowler;
@@ -232,11 +317,110 @@ void createTeam() {
                     }
                 }
                 if (!validInput) { cout << "There is no bowler with that ID Number\n"; }
-                else if(!acceptedBowler) { validInput = false; }
+                else if(!acceptedBowler) { validInput = false; } //Makes sure that the user can input a new bowler without being told there is no bowler with a specifc ID
             }
             
         }
         
     }
-    teamList.push_back(Team(name, team));
+    teamList.push_back(Team(name, team)); //Adds the team to teamList
 }
+
+//Outputs all bowlers
+void viewBowlers() {
+    if (bowlerList.size() == 0) { cout << "There are no registered bowlers\n"; return; }
+
+    for (int i = 0; i < bowlerList.size(); i++) {
+        cout << bowlerList[i].toString();
+    }
+}
+
+//Outputs all teams
+void viewTeams() {
+    if (teamList.size() == 0) { cout << "There are no registered teams\n"; return; }
+
+    for (int i = 0; i < teamList.size(); i++) {
+        cout << teamList[i].toString();
+    }
+}
+
+//Allows the user to modify a bowler
+void editBowler() {
+    if (bowlerList.size() == 0) { cout << "There are no bowlers to modify\n"; return; }
+
+    cout << "What would you like to modify?\n";
+    cout << "1) Change Name\n";
+    cout << "2) Add New Score\n";
+    cout << "3) Change a Score\n";
+
+    string choice;
+    while (true) 
+    {
+        cin >> choice;
+        if (choice == "1" || choice == "2" || choice == "3") { break; }
+        cout << "Your choice must be a number 1-3\n";
+    }
+
+
+
+
+    cout << "Enter the ID of the bowler you wish to modify\n";
+    
+    //Temporary variables for the method
+    string bowlerInput;
+    int bowler;
+    bool validInput = false;
+    string bowlerVerification;
+    bool acceptedBowler = false;
+    int selectedBowlerIndex;
+
+    while (true) {
+        cin >> bowlerInput;
+
+        //Verifies that the user entered a number
+        try { bowler = stoi(bowlerInput); validInput = true; }
+        catch (const invalid_argument&) { cout << "Invalid input. Please only input numbers\n"; }
+        catch (const out_of_range&) { cout << "There is no bowler with that ID Number\n"; }
+
+        if (validInput) {
+            validInput = false;
+            //Loops through the entire bowler list
+            for (int b = 0; b < bowlerList.size(); b++) {
+                if (bowlerList[b].getBowlerId() == bowler) {
+                    validInput = true;
+
+                    //Checks if the user is sure they want this specific bowler
+                    cout << "You want to modify " << bowlerList[b].getName() + "? (y/n)\n";
+                    while (true) {
+                        cin >> bowlerVerification;
+                        if (bowlerVerification == "y" || bowlerVerification == "Y" || bowlerVerification == "n" || bowlerVerification == "N") { break; }
+                        cout << "Please input y or n\n";
+                    }
+
+                    //Allows the program to continue to the next bowler if the user accepts
+                    if (bowlerVerification == "y" || bowlerVerification == "Y") {
+                        acceptedBowler = true;
+                        selectedBowlerIndex = b;
+                        break;
+                    }
+                    acceptedBowler = false;
+                    break;
+                }
+            }
+        }
+        if (!validInput) { cout << "There is no bowler with that ID Number\n"; }
+        else if (!acceptedBowler) { validInput = false; } //Makes sure that the user can input a new bowler without being told there is no bowler with a specifc ID
+        else { break; }
+    }
+    
+    //Sets the bowler's new name
+    if (choice == "1") {
+        string newName;
+        cout << "What is the New Name?\n";
+        cin >> newName;
+        bowlerList[selectedBowlerIndex].setName(newName);
+    }
+}
+
+
+//STILL NEED TO ADD NEW SCORE AND MODIFY SCORE TO EDIT BOWLER
