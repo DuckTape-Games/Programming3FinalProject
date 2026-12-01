@@ -326,6 +326,8 @@ void createTeam() {
     teamList.push_back(Team(name, team)); //Adds the team to teamList
 }
 
+
+
 //Outputs all bowlers
 void viewBowlers() {
     if (bowlerList.size() == 0) { cout << "There are no registered bowlers\n"; return; }
@@ -335,6 +337,8 @@ void viewBowlers() {
     }
 }
 
+
+
 //Outputs all teams
 void viewTeams() {
     if (teamList.size() == 0) { cout << "There are no registered teams\n"; return; }
@@ -343,6 +347,8 @@ void viewTeams() {
         cout << teamList[i].toString();
     }
 }
+
+
 
 //Allows the user to modify a bowler
 void editBowler() {
@@ -360,9 +366,6 @@ void editBowler() {
         if (choice == "1" || choice == "2" || choice == "3") { break; }
         cout << "Your choice must be a number 1-3\n";
     }
-
-
-
 
     cout << "Enter the ID of the bowler you wish to modify\n";
     
@@ -419,8 +422,98 @@ void editBowler() {
         cout << "What is the New Name?\n";
         cin >> newName;
         bowlerList[selectedBowlerIndex].setName(newName);
+        return;
+    }
+
+    //Adds a new score to the selected bowler
+    if (choice == "2") {
+        string newScoreInput;
+        int newScore;
+        validInput = false;
+        cout << "Please Enter the Score:\n";
+        while (true) 
+        {
+            cin >> newScoreInput;
+
+            //Makes sure the user entered a number
+            try {
+                newScore = stoi(newScoreInput);
+                validInput = true;
+            }
+            catch (const invalid_argument&) { cout << "Invalid input. Please only input numbers\n"; }
+            catch (const out_of_range&) { cout << "Score must be a number 0-" + to_string(GAME_MAX_SCORE) + "\n"; }
+
+            //Verifies the number entered is between 0 and 300
+            if (validInput) {
+                if (newScore >= 0 && newScore <= GAME_MAX_SCORE) {
+                    bowlerList[selectedBowlerIndex].addScore(newScore);
+                    cout << "This bowler's new average is " + to_string(bowlerList[selectedBowlerIndex].getAverage());
+                    return;
+                }
+                cout << "Score must be a number 0-300\n";
+                validInput = false;
+            }
+        }
+    }
+
+    if (bowlerList[selectedBowlerIndex].getScores().size() <= 0) { cout << "This bowler has no recorded scores to modify\n"; return; }
+    if (choice == "3") {
+        cout << "Select the score to be changed: ";
+        cout << bowlerList[selectedBowlerIndex].listScores();
+
+        string newScoreInput;
+        int newScore;
+
+        string indexInput;
+        int index;
+
+        validInput = false;
+
+        while (true) 
+        {
+            cin >> indexInput;
+
+            try {
+                index = stoi(indexInput);
+                validInput = true;
+            }
+            catch (const invalid_argument&) { cout << "Invalid input. Please only input numbers\n"; }
+            catch (const out_of_range&) { cout << "Index must be a number 1-" + to_string(bowlerList[selectedBowlerIndex].getScores().size()) + "\n"; }
+
+            if (validInput) {
+                
+                if (!(index <= bowlerList[selectedBowlerIndex].getScores().size()) || !(index > 0)) {
+                    validInput = false;
+                }
+                else { 
+                    index--; //Reduces the index by 1 to more easily work as an index
+                    break; 
+                }
+            }
+        }
+        validInput = false;
+        while (true) 
+        {
+            cin >> newScoreInput;
+
+            //Makes sure the user entered a number
+            try {
+                newScore = stoi(newScoreInput);
+                validInput = true;
+            }
+            catch (const invalid_argument&) { cout << "Invalid input. Please only input numbers\n"; }
+            catch (const out_of_range&) { cout << "Score must be a number 0-" + to_string(GAME_MAX_SCORE) + "\n"; }
+
+            //Verifies the number entered is between 0 and 300
+            if (validInput) {
+                if (newScore >= 0 && newScore <= GAME_MAX_SCORE) {
+                    bowlerList[selectedBowlerIndex].editScore(newScore, index);
+                    cout << "This bowler's new average is " + to_string(bowlerList[selectedBowlerIndex].getAverage());
+                    return;
+                }
+                cout << "Score must be a number 0-300\n";
+                validInput = false;
+            }
+        }
     }
 }
-
-
-//STILL NEED TO ADD NEW SCORE AND MODIFY SCORE TO EDIT BOWLER
