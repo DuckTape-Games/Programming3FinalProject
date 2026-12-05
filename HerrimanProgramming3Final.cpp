@@ -9,6 +9,8 @@
 #include <string> //Safety precaution
 #include <vector> //Dynamically sized arrays (essentially a list from Python that requires specific types, or a Java ArrayList)
 #include <array> //Used for items with a set size like teams. Also used because traditional arrays cannot be returned by functions
+#include <algorithm> //Used for sorting algorithms
+#include <fstream> //Used for reading and writing files
 using namespace std; //Removes the need to constantly write std::
 
 //Class Forward Declarations
@@ -40,7 +42,13 @@ void editTeam();
 void viewTeams();
 void removeTeam();
 
+void rankBowlers();
+void rankTeams();
 
+void saveBowlers();
+void saveTeams();
+void loadBowlers();
+void loadTeams();
 
 // Bowler Class
 class Bowler {
@@ -72,6 +80,18 @@ class Bowler {
             name = n;
             bowlerCount++; //Increments the number of bowlers before applying the ID
             bowlerId = bowlerCount;
+            updateAverage();
+        }
+
+        //Constructor for loading a previously registered bowler
+        Bowler(string n, int id, deque<int> savedScores) {
+            name = n;
+            bowlerId = id;
+            scores = savedScores;
+
+            //Makes sure future bowlers are given unique IDs
+            if (id > bowlerCount) { bowlerCount = id; }
+
             updateAverage();
         }
 
@@ -144,6 +164,16 @@ class Team {
             teamMembers = team;
         }
 
+        //Constructor for loading a previously registered team
+        Team(string name, int id, array<int, TEAM_SIZE> team) {
+            teamName = name;
+            teamId = id;
+            teamMembers = team;
+
+            //Makes sure future teams are given unique IDs
+            if (id > teamCount) { teamCount = id; }
+        }
+
         //Getters
         int getTeamId() { return teamId; }
         string getTeamName() { return teamName; }
@@ -189,6 +219,25 @@ class Team {
             return returnString;
         }
 
+        //Gets the combined team average
+        int getAverage() {
+            int teamAverage = 0; //Running total of each bowler's average
+
+            //Loops through each member of the team
+            for (int i = 0; i < teamMembers.size(); i++) {
+
+                //Loops through the entire bowler list to find the specific bowler
+                for (int b = 0; b < bowlerList.size(); b++) {
+                    if (bowlerList[b].getBowlerId() == teamMembers[i]) {
+                        teamAverage += bowlerList[b].getAverage(); //Adds the bowler's average to the combined team average
+                        break; //Stops searching once the bowler has been found
+                    }
+                }
+            }
+
+            return teamAverage;
+        }
+
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////
@@ -196,6 +245,9 @@ class Team {
 ///////////////////////////////////////////////////////////////////////////////////////
 int main()
 {
+    //Loads previously saved league information
+    loadBowlers();
+    loadTeams();
     string choice; //User menu navigation choices
     cout << "Welcome to the Herriman Bowling Management System \n";
     while (true) 
@@ -204,7 +256,9 @@ int main()
         cout << "\nWhat would you like to manage?\n";
         cout << "1) Bowler\n";
         cout << "2) Team\n";
-        cout << "3) Close App \n";
+        cout << "3) Bowler Rankings\n";
+        cout << "4) Team Rankings\n";
+        cout << "5) Close App \n";
 
         //Gets user input and validates it
         while (true) 
@@ -250,7 +304,18 @@ int main()
                 break; 
             }
 
-            if (choice == "3") { return 0; }
+            //Bowler rankings
+            if (choice == "3") { rankBowlers(); break; }
+
+            //Team rankings
+            if (choice == "4") { rankTeams(); break; }
+
+            //Saves all league information before closing the program
+            if (choice == "5") {
+                saveBowlers();
+                saveTeams();
+                return 0;
+            }
         }
     }
 }
@@ -536,6 +601,7 @@ void editBowler() {
 }
 
 
+//Allows the user to modify a team
 void editTeam() {
     if (teamList.size() == 0) { cout << "There are no teams registered"; return; } //Verifies that there are teams
 
@@ -567,6 +633,7 @@ void editTeam() {
     while (true) {
         cin >> selectedTeamInput;
 
+        //Verifies that the user entered a number
         try {
             selectedTeam = stoi(selectedTeamInput);
             validInput = true;
@@ -574,10 +641,13 @@ void editTeam() {
         catch (const invalid_argument&) { cout << "Invalid input. Please only input numbers\n"; }
         catch (const out_of_range&) { cout << "The team you selected does not exist\n"; }
 
+        //Verifies that the selected team exists
         if (validInput) {
-            validInput = false;
+            validInput = false; //Resets validInput so that it can be set to true if the team exists
+
+            //Loops through the entire team list
             for (int i = 0; i < teamList.size(); i++) {
-                if (selectedTeam == teamList[i].getTeamId()) { 
+                if (selectedTeam == teamList[i].getTeamId()) {
                     validInput = true;
 
                     //Checks if the user is sure they want this specific team
@@ -604,6 +674,7 @@ void editTeam() {
         else { break; }
     }
 
+    //Sets the team's new name
     if (choice == "1") {
         cout << "What would you like to rename the team to?\n";
 
@@ -614,30 +685,36 @@ void editTeam() {
         return;
     }
 
+    //Allows the user to replace a specific member of the team
     if (choice == "2") {
-        
-        array<int, 4> teamMembers = teamList[selectedTeamIndex].getTeamMembers();
+
+        array<int, 4> teamMembers = teamList[selectedTeamIndex].getTeamMembers(); //Temporary array containing the selected team's members
         cout << "Which bowler would you like to replace?\n";
 
+        //Temporary variables used to select the bowler being replaced
         string selectedBowlerInput;
         int selectedBowlerId;
         string currentBowlerName;
         validInput = false;
 
+        //Outputs each member of the team. Uses i=1 to make display easier
         for (int i = 1; i <= teamMembers.size(); i++) {
+
+            //Finds the bowler's name based on their ID
             for (int b = 0; b < bowlerList.size(); b++) {
                 if (teamMembers[i - 1] == bowlerList[b].getBowlerId()) { currentBowlerName = bowlerList[b].getName(); break; }
             }
-            
-            
+
+
             cout << to_string(i) + ") " + currentBowlerName + "\n";
         }
 
-        while(true){
+        //Verifies that the user selected one of the 4 team members
+        while (true) {
             cin >> selectedBowlerInput;
-            
+
             if (selectedBowlerInput == "1" || selectedBowlerInput == "2" || selectedBowlerInput == "3" || selectedBowlerInput == "4") {
-                selectedBowlerId = teamMembers[stoi(selectedBowlerInput)-1];
+                selectedBowlerId = teamMembers[stoi(selectedBowlerInput) - 1]; //Subtracts 1 from the input to get the index of the team member
                 break;
             }
             cout << "Please enter a number 1-4\n";
@@ -645,20 +722,25 @@ void editTeam() {
 
         int selectedBowlerIndex;
 
+        //Finds the index of the bowler being replaced in bowlerList
         for (int i = 0; i < bowlerList.size(); i++) {
             if (selectedBowlerId == bowlerList[i].getBowlerId()) { selectedBowlerIndex = i; break; }
         }
 
         cout << "Enter the ID of the bowler you want to add to the team\n";
+
+        //Temporary variables used to validate the new bowler
         int newBowlerId;
         string newBowlerInput;
         validInput = false;
         int newBowlerIndex;
 
+        //Loops until the user selects and accepts a valid bowler
         while (true) {
 
             cin >> newBowlerInput;
 
+            //Verifies that the user entered a number
             try {
                 newBowlerId = stoi(newBowlerInput);
                 validInput = true;
@@ -666,48 +748,58 @@ void editTeam() {
             catch (const invalid_argument&) { cout << "Invalid input. Please only input numbers\n"; }
             catch (const out_of_range&) { cout << "The bowler you selected does not exist\n"; }
 
+            //Verifies that the new bowler exists
             if (validInput) {
                 for (int i = 0; i < bowlerList.size(); i++) {
                     if (newBowlerId == bowlerList[i].getBowlerId()) {
                         validInput = true;
-                        newBowlerIndex = i;
+                        newBowlerIndex = i; //Remembers the index of the bowler being added
                         break;
                     }
                     validInput = false;
                 }
-                if(!validInput){ cout << "The bowler you selected does not exist\n"; }
+                if (!validInput) { cout << "The bowler you selected does not exist\n"; }
             }
+
+            //Makes sure the user is replacing the correct bowler with the correct new bowler
             if (validInput) {
                 cout << "Are you sure you would like to replace " + bowlerList[selectedBowlerIndex].getName() + " with " + bowlerList[newBowlerIndex].getName() + "? y/n\n";
                 while (true) {
                     cin >> choice;
 
                     if (choice == "y" || choice == "Y" || choice == "n" || choice == "N") {
-                        if (choice == "n" || choice == "N") { validInput = false; }
+                        if (choice == "n" || choice == "N") { validInput = false; } //Allows the user to select a different bowler
                         break;
                     }
                 }
             }
-            if (validInput) { 
+
+            //Attempts to replace the selected bowler with the new bowler
+            if (validInput) {
                 bool accept = teamList[selectedTeamIndex].replaceTeamMember(newBowlerId, selectedBowlerId);
-                if (!accept) { cout << "Bowler is already on the team\n"; }
+                if (!accept) { cout << "Bowler is already on the team\n"; } //replaceTeamMember returns false if the replacement is invalid
                 return;
             }
         }
     }
 }
 
+//Removes a specific team from the league
 void removeTeam() {
-    if (teamList.size() == 0) { cout << "There are no teams to remove\n"; return; }
+    if (teamList.size() == 0) { cout << "There are no teams to remove\n"; return; } //Returns if there are no registered teams
 
     cout << "Please enter the ID of the team you wish to remove\n";
+
+    //Temporary variables used to validate the selected team
     string teamIdInput;
     int teamId;
     bool validInput = false;
 
+    //Loops until the user removes a valid team
     while (true) {
         cin >> teamIdInput;
 
+        //Verifies that the user entered a number
         try {
             teamId = stoi(teamIdInput);
             validInput = true;
@@ -716,20 +808,31 @@ void removeTeam() {
         catch (const out_of_range&) { cout << "The team you selected does not exist\n"; }
 
         string choice;
+
+        //Verifies that the selected team exists
         if (validInput) {
-            validInput = false;
+            validInput = false; //Resets validInput for the next iteration if the user does not remove a team
+
+            //Loops through the entire team list
             for (int i = 0; i < teamList.size(); i++) {
                 if (teamId == teamList[i].getTeamId()) {
+
+                    //Makes sure the user wants to delete this specific team
                     cout << "Are you sure you want to delete team " + teamList[i].getTeamName() + "? y/n\n";
-                    
+
                     while (true) {
                         cin >> choice;
 
+                        //Removes the selected team from teamList if the user accepts
                         if (choice == "y" || choice == "Y") { teamList.erase(teamList.begin() + i); return; }
+
+                        //Allows the user to select a different team
                         if (choice == "n" || choice == "N") { break; }
                     }
                 }
             }
+
+            //Makes sure that the user is not told the team does not exist if they declined to remove the team
             if (!(choice == "n" || choice == "N")) {
                 cout << "The team you selected does not exist\n";
             }
@@ -738,17 +841,22 @@ void removeTeam() {
 }
 
 
+//Removes a specific bowler from the league
 void removeBowler() {
-    if (bowlerList.size() == 0) { cout << "There are no bowlers to remove\n"; return; }
+    if (bowlerList.size() == 0) { cout << "There are no bowlers to remove\n"; return; } //Returns if there are no registered bowlers
 
     cout << "Please enter the ID of the bowler you wish to remove\n";
+
+    //Temporary variables used to validate the selected bowler
     string bowlerIdInput;
     int bowlerId;
     bool validInput = false;
 
+    //Loops until the user removes a bowler or selects a bowler that cannot be removed
     while (true) {
         cin >> bowlerIdInput;
 
+        //Verifies that the user entered a number
         try {
             bowlerId = stoi(bowlerIdInput);
             validInput = true;
@@ -757,29 +865,232 @@ void removeBowler() {
         catch (const out_of_range&) { cout << "The bowler you selected does not exist\n"; }
 
         string choice;
+
+        //Verifies that the selected bowler exists
         if (validInput) {
-            validInput = false;
+            validInput = false; //Resets validInput for the next iteration if the user does not remove a bowler
+
+            //Loops through the entire bowler list
             for (int i = 0; i < bowlerList.size(); i++) {
                 if (bowlerId == bowlerList[i].getBowlerId()) {
 
+                    //Makes sure the bowler is not a member of any existing teams before allowing the user to delete them
                     for (int t = 0; t < teamList.size(); t++) {
+
+                        //Loops through each member of the current team
                         for (int b = 0; b < teamList[t].getTeamMembers().size(); b++) {
                             if (teamList[t].getTeamMembers()[b] == bowlerId) { cout << "This bowler is a part of at least one team and cannot be deleted\n"; return; }
                         }
                     }
+
+                    //Makes sure the user wants to delete this specific bowler
                     cout << "Are you sure you want to delete " + bowlerList[i].getName() + "? y/n\n";
 
                     while (true) {
                         cin >> choice;
 
+                        //Removes the selected bowler from bowlerList if the user accepts
                         if (choice == "y" || choice == "Y") { bowlerList.erase(bowlerList.begin() + i); return; }
+
+                        //Allows the user to select a different bowler
                         if (choice == "n" || choice == "N") { break; }
                     }
                 }
             }
+
+            //Makes sure that the user is not told the bowler does not exist if they declined to remove the bowler
             if (!(choice == "n" || choice == "N")) {
                 cout << "The bowler you selected does not exist\n";
             }
         }
     }
+}
+
+//Sorts all bowlers by their average
+void rankBowlers() {
+    if (bowlerList.size() == 0) { cout << "There are no bowlers to rank"; return; } //Returns if there are no bowlers
+
+    //Lists the single bowler to avoid sorting when there is only 1
+    if (bowlerList.size() == 1) { cout << "1) " + bowlerList[0].getName() + " " + to_string(bowlerList[0].getAverage()) + " average\n"; return; }
+
+    vector<Bowler> sortedBowlers = bowlerList; //Temporary vector that will be sorted by average
+
+    sort(sortedBowlers.begin(), sortedBowlers.end(), [](Bowler a, Bowler b) {return a.getAverage() > b.getAverage();}); //Sorts the bowlers by average using a lambda function
+
+    //Outputs the bowlers. Uses i=1 to make display easier
+    for (int i = 1; i <= sortedBowlers.size(); i++) {
+        cout << to_string(i) + ") " + sortedBowlers[i - 1].getName() + " " + to_string(sortedBowlers[i-1].getAverage()) + " average\n";
+    }
+}
+
+//Sorts all teams by their average
+void rankTeams() {
+    if (teamList.size() == 0) { cout << "There are no teams to rank"; return; } //Returns if there are no teams
+
+    //Lists the single team to avoid sorting when there is only 1
+    if (teamList.size() == 1) { cout << "1) " + teamList[0].getTeamName() + " " + to_string(teamList[0].getAverage()) + " average\n"; return; }
+
+    vector<Team> sortedTeams = teamList; //Temporary vector that will be sorted by average
+
+    sort(sortedTeams.begin(), sortedTeams.end(), [](Team a, Team b) {return a.getAverage() > b.getAverage();}); //Sorts the teams by average using a lambda function
+
+    //Outputs the teams. Uses i=1 to make display easier
+    for (int i = 1; i <= sortedTeams.size(); i++) {
+        cout << to_string(i) + ") " + sortedTeams[i - 1].getTeamName() + " " + to_string(sortedTeams[i - 1].getAverage()) + " average\n";
+    }
+}
+
+
+//Saves all registered bowlers to a text file
+void saveBowlers() {
+    ofstream file("bowlers.txt");
+
+    //Verifies that the file opened properly
+    if (!file.is_open()) { cout << "Unable to save bowlers\n"; return; }
+
+    file << bowlerCount << "\n"; //Saves the ID counter
+
+    for (int i = 0; i < bowlerList.size(); i++) {
+        deque<int> scores = bowlerList[i].getScores();
+
+        //Saves the bowler's ID, name, and number of recorded scores
+        file << bowlerList[i].getBowlerId() << " ";
+        file << bowlerList[i].getName() << " ";
+        file << scores.size();
+
+        //Saves each of the bowler's recorded scores
+        for (int b = 0; b < scores.size(); b++) {
+            file << " " << scores[b];
+        }
+
+        file << "\n";
+    }
+
+    file.close();
+}
+
+//Saves all registered teams to a text file
+void saveTeams() {
+    ofstream file("teams.txt");
+
+    //Verifies that the file opened properly
+    if (!file.is_open()) { cout << "Unable to save teams\n"; return; }
+
+    file << teamCount << "\n"; //Saves the ID counter
+
+    for (int i = 0; i < teamList.size(); i++) {
+        array<int, TEAM_SIZE> members = teamList[i].getTeamMembers();
+
+        //Saves the team's ID and name
+        file << teamList[i].getTeamId() << " ";
+        file << teamList[i].getTeamName();
+
+        //Saves the IDs of each team member
+        for (int b = 0; b < members.size(); b++) {
+            file << " " << members[b];
+        }
+
+        file << "\n";
+    }
+
+    file.close();
+}
+
+//Loads previously registered bowlers from a text file
+void loadBowlers() {
+    ifstream file("bowlers.txt");
+
+    //Returns if there is no existing save file
+    if (!file.is_open()) { return; }
+
+    //Temporary variables for loading bowlers
+    int id;
+    string name;
+    int scoreCount;
+    int score;
+
+    //Loads the previously saved ID counter
+    if (!(file >> bowlerCount)) { return; }
+
+    //Continues loading until there are no more bowlers
+    while (file >> id >> name >> scoreCount) {
+        deque<int> scores;
+
+        //Verifies that the number of scores is valid
+        if (scoreCount < 0 || scoreCount > MAX_SCORES) {
+            cout << "Invalid saved bowler data\n";
+            return;
+        }
+
+        //Loads each of the bowler's recorded scores
+        for (int i = 0; i < scoreCount; i++) {
+            if (!(file >> score) || score < 0 || score > GAME_MAX_SCORE) {
+                cout << "Invalid saved score\n";
+                return;
+            }
+
+            scores.push_back(score);
+        }
+
+        //Creates a bowler using the saved information
+        bowlerList.push_back(Bowler(name, id, scores));
+    }
+
+    file.close();
+}
+
+//Loads previously registered teams from a text file
+void loadTeams() {
+    ifstream file("teams.txt");
+
+    //Returns if there is no existing save file
+    if (!file.is_open()) { return; }
+
+    //Temporary variables for loading teams
+    int id;
+    string name;
+
+    //Loads the previously saved ID counter
+    if (!(file >> teamCount)) { return; }
+
+    //Continues loading until there are no more teams
+    while (file >> id >> name) {
+        array<int, TEAM_SIZE> members;
+
+        //Loads each of the team's members
+        for (int i = 0; i < TEAM_SIZE; i++) {
+            if (!(file >> members[i])) {
+                cout << "Invalid saved team data\n";
+                return;
+            }
+
+            bool validBowler = false;
+
+            //Verifies that the saved bowler still exists
+            for (int b = 0; b < bowlerList.size(); b++) {
+                if (members[i] == bowlerList[b].getBowlerId()) {
+                    validBowler = true;
+                    break;
+                }
+            }
+
+            if (!validBowler) {
+                cout << "Saved team member does not exist\n";
+                return;
+            }
+
+            //Verifies that the bowler is not already on the team
+            for (int b = 0; b < i; b++) {
+                if (members[b] == members[i]) {
+                    cout << "Duplicate saved team member\n";
+                    return;
+                }
+            }
+        }
+
+        //Creates a team using the saved information
+        teamList.push_back(Team(name, id, members));
+    }
+
+    file.close();
 }
