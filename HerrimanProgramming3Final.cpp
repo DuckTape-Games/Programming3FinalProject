@@ -223,6 +223,7 @@ int main()
                 {
                     cin >> choice;
                     if (choice == "1") { createBowler(); break; }
+                    if (choice == "2") { removeBowler(); break; }
                     if (choice == "3") { editBowler(); break; }
                     if (choice == "4") { viewBowlers(); break; }
                 }
@@ -731,6 +732,53 @@ void removeTeam() {
             }
             if (!(choice == "n" || choice == "N")) {
                 cout << "The team you selected does not exist\n";
+            }
+        }
+    }
+}
+
+
+void removeBowler() {
+    if (bowlerList.size() == 0) { cout << "There are no bowlers to remove\n"; return; }
+
+    cout << "Please enter the ID of the bowler you wish to remove\n";
+    string bowlerIdInput;
+    int bowlerId;
+    bool validInput = false;
+
+    while (true) {
+        cin >> bowlerIdInput;
+
+        try {
+            bowlerId = stoi(bowlerIdInput);
+            validInput = true;
+        }
+        catch (const invalid_argument&) { cout << "Invalid input. Please only input numbers\n"; }
+        catch (const out_of_range&) { cout << "The bowler you selected does not exist\n"; }
+
+        string choice;
+        if (validInput) {
+            validInput = false;
+            for (int i = 0; i < bowlerList.size(); i++) {
+                if (bowlerId == bowlerList[i].getBowlerId()) {
+
+                    for (int t = 0; t < teamList.size(); t++) {
+                        for (int b = 0; b < teamList[t].getTeamMembers().size(); b++) {
+                            if (teamList[t].getTeamMembers()[b] == bowlerId) { cout << "This bowler is a part of at least one team and cannot be deleted\n"; return; }
+                        }
+                    }
+                    cout << "Are you sure you want to delete " + bowlerList[i].getName() + "? y/n\n";
+
+                    while (true) {
+                        cin >> choice;
+
+                        if (choice == "y" || choice == "Y") { bowlerList.erase(bowlerList.begin() + i); return; }
+                        if (choice == "n" || choice == "N") { break; }
+                    }
+                }
+            }
+            if (!(choice == "n" || choice == "N")) {
+                cout << "The bowler you selected does not exist\n";
             }
         }
     }
